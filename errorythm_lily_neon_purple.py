@@ -872,7 +872,7 @@ def init_worker():
     SCENE_ELEMENTS = build_lily_bouquet_scene()
 
 
-def render_frame(frame_idx, total_frames=TOTAL_FRAMES):
+def render_frame(frame_idx, total_frames=TOTAL_FRAMES, azimuth_override=None, elevation_override=None):
     """Render frame `frame_idx` at 1080x1920 resolution and return BGR uint8 image."""
     global SCENE_ELEMENTS
     if SCENE_ELEMENTS is None:
@@ -890,6 +890,10 @@ def render_frame(frame_idx, total_frames=TOTAL_FRAMES):
     )
     elevation = 0.06 + 0.10 * smootherstep(0.10, 0.65, p_all) - 0.03 * smootherstep(0.75, 1.0, p_all)
 
+    if azimuth_override is not None:
+        azimuth = azimuth_override
+    if elevation_override is not None:
+        elevation = elevation_override
     cam_rot = rot_x(elevation) @ rot_y(azimuth)
 
     y_target = -0.50 * (1.0 - smootherstep(0.0, 0.32, p_all)) + 0.24 * smootherstep(0.15, 0.55, p_all)
