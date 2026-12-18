@@ -82,6 +82,19 @@
     0%, 100% { box-shadow: 0 0 0 0 rgba(232, 160, 168, 0); }
     50% { box-shadow: 0 0 24px 2px rgba(232, 160, 168, 0.35); }
   }
+
+  /* Loading progress under the "Tap to begin" button */
+  #loader {
+    width: min(60%, 260px); text-align: center; color: var(--accent);
+    font-size: clamp(11px, 2.8vw, 13px); letter-spacing: 0.14em;
+    text-transform: uppercase; opacity: 0.85; transition: opacity 0.6s;
+  }
+  #loader.done { opacity: 0; }
+  #loader .track {
+    height: 2px; margin-top: 0.8em; border-radius: 2px; overflow: hidden;
+    background: rgba(232, 160, 168, 0.25);
+  }
+  #loader .fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s; }
 </style>
 </head>
 <body>
@@ -94,6 +107,10 @@
     <div id="splash">
       <p id="note"></p>
       <button id="startBtn">Tap to begin</button>
+      <div id="loader">
+        <span id="loaderText">Loading 0%</span>
+        <div class="track"><div class="fill" id="loaderFill"></div></div>
+      </div>
     </div>
     <audio id="music" src="music.mp3" loop preload="auto"></audio>
   </div>
@@ -117,6 +134,21 @@
   const startBtn = document.getElementById('startBtn');
   const note = document.getElementById('note');
   const music = document.getElementById('music');
+  const loader = document.getElementById('loader');
+  const loaderText = document.getElementById('loaderText');
+  const loaderFill = document.getElementById('loaderFill');
+
+  // Shows how many of the 72 pictures have arrived.
+  function updateLoading() {
+    const pct = Math.round((loaded / N) * 100);
+    loaderText.textContent = 'Loading ' + pct + '%';
+    loaderFill.style.width = pct + '%';
+    if (loaded === N) loader.classList.add('done');
+    // If the intro already ended and pictures are still arriving, show progress above the bouquet.
+    if (introDone && !interactive && loaded < N) {
+      hint.textContent = 'Loading 3D view ' + pct + '%';
+    }
+  }
 
   if (SPLASH_NOTE) { note.textContent = SPLASH_NOTE; note.style.display = 'block'; }
 
@@ -145,6 +177,7 @@
       .catch((err) => { console.error('Could not load picture', i, err); })
       .finally(() => {
         loaded++;
+        updateLoading();
         if (loaded === N) { ready = frames.every(Boolean); maybeEnable(); }
       });
   }
@@ -169,6 +202,7 @@
     render();
     viewer.style.visibility = 'visible';
     intro.style.visibility = 'hidden';
+    hint.textContent = 'Drag to rotate';
     hint.classList.add('show');
     replayBtn.classList.add('show');
     setTimeout(() => hint.classList.remove('show'), 4000);
@@ -188,7 +222,14 @@
     if (p) p.catch((e) => console.error('Video could not start', e));
   }
 
-  intro.addEventListener('ended', () => { introDone = true; maybeEnable(); });
+  intro.addEventListener('ended', () => {
+    introDone = true;
+    if (!ready) {  // pictures are still loading: show progress above the bouquet
+      hint.textContent = 'Loading 3D view ' + Math.round((loaded / N) * 100) + '%';
+      hint.classList.add('show');
+    }
+    maybeEnable();
+  });
   replayBtn.addEventListener('click', () => {
     if (hasMusic) {
       music.currentTime = 0;  // jump back to the start of the song
