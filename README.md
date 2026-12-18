@@ -2,7 +2,9 @@
 
 An interactive web experience built from a procedurally rendered 3D lily bouquet. A 13-second intro plays once, then the page switches to a drag-to-rotate viewer while music loops in the background. It runs on phones, tablets and laptops.
 
-![Preview of the maroon bouquet](preview.png)
+<p align="center">
+  <img src="preview.png" alt="Preview of the maroon bouquet" width="320">
+</p>
 
 ## Background
 
