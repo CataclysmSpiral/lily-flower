@@ -13,6 +13,7 @@ WIDTH = 1080
 HEIGHT = 1920
 FPS = 30
 DURATION = 13.0
+SHOW_TEXT_OVERLAY = False  # set to True to bring back the title, captions and progress bar
 TOTAL_FRAMES = int(FPS * DURATION)  # 390 frames
 SHIFT = 3
 SUBPIX = 1 << SHIFT  # 8x subpixel precision for OpenCV rasterization
@@ -781,12 +782,12 @@ def apply_neon_purple_grade(frame):
     # BGR stops: near-black plum -> deep violet -> electric purple -> lavender -> soft white.
     stops = np.array([0.00, 0.18, 0.42, 0.68, 0.88, 1.00], dtype=np.float32)
     palette = np.array([
-        [12,  3,  18],    # black-plum shadows
-        [72,  0,  34],    # deep violet
-        [255, 0, 101],    # saturated electric purple
-        [247, 85, 168],   # vivid violet-lavender
-        [255, 180, 216],  # bright lavender
-        [255, 232, 243],  # soft near-white highlights
+        [6,   2,  14],    # black-wine shadows
+        [10,  0,  44],    # very deep maroon
+        [24,  4, 104],    # deep maroon
+        [40,  14, 150],   # rich maroon-crimson
+        [70,  48, 178],   # deep rose-red
+        [150, 160, 240],  # soft rose highlights
     ], dtype=np.float32)
 
     graded = np.empty_like(frame, dtype=np.uint8)
@@ -800,7 +801,7 @@ def apply_neon_purple_grade(frame):
     glow_mask = (glow_mask * 255).astype(np.uint8)
     glow_mask = cv2.GaussianBlur(glow_mask, (0, 0), sigmaX=16.0).astype(np.float32) / 255.0
     violet_glow = np.zeros_like(frame, dtype=np.float32)
-    violet_glow[:] = (255, 28, 145)  # BGR electric violet
+    violet_glow[:] = (40, 10, 150)  # BGR deep maroon glow
     graded_f = graded.astype(np.float32)
     graded_f += violet_glow * glow_mask[..., None] * 0.22
     return np.clip(graded_f, 0, 255).astype(np.uint8)
@@ -1117,7 +1118,8 @@ def render_frame(frame_idx, total_frames=TOTAL_FRAMES, azimuth_override=None, el
     canvas = cv2.addWeighted(canvas, 1.0, bloom, 0.50, 0.0)
     canvas = apply_neon_purple_grade(canvas)
 
-    draw_botanical_hud(canvas, t)
+    if SHOW_TEXT_OVERLAY:
+        draw_botanical_hud(canvas, t)
 
     return canvas
 
@@ -1129,9 +1131,9 @@ def draw_botanical_hud(canvas, t):
         return
 
     overlay = canvas.copy()
-    c_main = (245, 225, 255)
-    c_accent = (255, 75, 175)
-    c_muted = (175, 125, 215)
+    c_main = (225, 228, 255)
+    c_accent = (100, 80, 230)
+    c_muted = (130, 125, 200)
 
     cv2.putText(
         overlay, "LILIUM ORIENTALIS", (68, 118),
@@ -1141,7 +1143,7 @@ def draw_botanical_hud(canvas, t):
         overlay, "3D PARAMETRIC BOTANICAL RECONSTRUCTION  //  SPECIMEN NO. 04", (68, 152),
         cv2.FONT_HERSHEY_SIMPLEX, 0.42, c_muted, 1, cv2.LINE_AA
     )
-    cv2.line(overlay, (68, 172), (380, 172), (145, 55, 190), 1, cv2.LINE_AA)
+    cv2.line(overlay, (68, 172), (380, 172), (70, 40, 170), 1, cv2.LINE_AA)
 
     if t < 2.3:
         stage_str = "STAGE 01 // VASCULAR STEMS & LANCEOLATE FOLIAGE"
@@ -1171,7 +1173,7 @@ def draw_botanical_hud(canvas, t):
 
     prog = min(1.0, t / DURATION)
     bar_w = WIDTH - 136
-    cv2.rectangle(overlay, (68, y_bot + 46), (68 + bar_w, y_bot + 50), (48, 20, 65), -1)
+    cv2.rectangle(overlay, (68, y_bot + 46), (68 + bar_w, y_bot + 50), (24, 12, 60), -1)
     cv2.rectangle(
         overlay, (68, y_bot + 46), (68 + int(bar_w * prog), y_bot + 50),
         (165, 195, 240), -1
