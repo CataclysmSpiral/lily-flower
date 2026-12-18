@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a0107">
+<title>Lilium Orientalis</title>
+<style>
+  :root { --bg: #1a0107; --accent: #e8a0a8; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg);
+    overflow: hidden; overscroll-behavior: none;
+    font-family: -apple-system, system-ui, "Segoe UI", sans-serif;
+  }
+  body { display: flex; align-items: center; justify-content: center; }
+
+  /* The stage keeps a 9:16 shape and fits inside any screen (phone, tablet, laptop). */
+  #stage {
+    position: relative;
+    width: min(100vw, calc(100vh * 9 / 16));
+    width: min(100vw, calc(100dvh * 9 / 16));
+    aspect-ratio: 9 / 16;
+    background: var(--bg);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  #intro, #viewer {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%; display: block;
+  }
+  #intro { object-fit: contain; }
+  #viewer { visibility: hidden; cursor: grab; touch-action: none; }
+  #viewer.dragging { cursor: grabbing; }
+
+  #hint {
+    position: absolute; left: 0; right: 0;
+    top: calc(13% + env(safe-area-inset-top, 0px));
+    text-align: center; color: var(--accent);
+    font-size: clamp(12px, 3.2vw, 16px);
+    letter-spacing: 0.14em; text-transform: uppercase;
+    opacity: 0; transition: opacity 0.6s; pointer-events: none;
+  }
+  #hint.show { opacity: 0.9; }
+
+  button {
+    font: inherit; color: var(--accent);
+    background: rgba(26, 1, 7, 0.7);
+    border: 1px solid rgba(232, 160, 168, 0.5);
+    border-radius: 999px; padding: 0.55em 1.1em; cursor: pointer;
+  }
+  #replay, #mute {
+    position: absolute; top: calc(2% + env(safe-area-inset-top, 0px));
+    display: none; font-size: clamp(11px, 2.8vw, 14px); z-index: 3;
+  }
+  #replay { right: 4%; }
+  #mute { left: 4%; }
+  #replay.show, #mute.show { display: block; }
+
+  /* The "Tap to begin" screen */
+  #splash {
+    position: absolute; inset: 0; z-index: 5;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1.6em; padding: 0 10%; text-align: center;
+    background: var(--bg); transition: opacity 0.8s;
+  }
+  #splash.hide { opacity: 0; pointer-events: none; }
+  #note {
+    display: none; margin: 0; max-width: 28ch;
+    color: var(--accent); font-size: clamp(14px, 4vw, 20px);
+    line-height: 1.5; letter-spacing: 0.04em;
+  }
+  #startBtn {
+    font-size: clamp(14px, 3.8vw, 18px);
+    letter-spacing: 0.18em; text-transform: uppercase;
+    padding: 0.8em 1.6em;
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(232, 160, 168, 0); }
+    50% { box-shadow: 0 0 24px 2px rgba(232, 160, 168, 0.35); }
+  }
+</style>
+</head>
+<body>
+  <div id="stage" aria-label="Lilium orientalis. Drag to rotate the bouquet.">
+    <video id="intro" src="intro.mp4" muted playsinline webkit-playsinline preload="auto"></video>
+    <canvas id="viewer" width="720" height="1280"></canvas>
+    <div id="hint">Drag to rotate</div>
+    <button id="mute">Sound on</button>
+    <button id="replay">Replay intro</button>
+    <div id="splash">
+      <p id="note"></p>
+      <button id="startBtn">Tap to begin</button>
+    </div>
+    <audio id="music" src="music.mp3" loop preload="auto"></audio>
+  </div>
+
+<script>
+  // ---- Settings you can change ----
+  const N = 72;               // number of pictures (must match export_turntable.py)
+  const TURN_PER_WIDTH = 36;  // dragging across the full width turns this many pictures (36 = half a turn)
+  const DRAG_DIRECTION = 1;   // change to -1 if dragging feels backwards
+  const FRICTION = 0.94;      // closer to 1 = the bouquet glides longer after you let go
+  const MUSIC_VOLUME = 0.8;   // 0 to 1 (phones ignore this and use the device volume)
+  const SPLASH_NOTE = "";     // optional short message shown above the button; leave empty to hide
+
+  const intro = document.getElementById('intro');
+  const viewer = document.getElementById('viewer');
+  const ctx = viewer.getContext('2d');
+  const hint = document.getElementById('hint');
+  const replayBtn = document.getElementById('replay');
+  const muteBtn = document.getElementById('mute');
+  const splash = document.getElementById('splash');
+  const startBtn = document.getElementById('startBtn');
+  const note = document.getElementById('note');
+  const music = document.getElementById('music');
+
+  if (SPLASH_NOTE) { note.textContent = SPLASH_NOTE; note.style.display = 'block'; }
+
+  const frames = new Array(N);  // fully decoded pictures
+  let loaded = 0;
+  let ready = false;        // all pictures decoded
+  let introDone = false;    // the intro video has finished
+  let interactive = false;  // dragging is switched on
+  let started = false;      // the visitor tapped "Tap to begin"
+  let hasMusic = true;      // set to false if music.mp3 is missing
+  let musicMuted = false;
+  let position = 0;         // current angle, as a fractional picture number
+  let velocity = 0;         // pictures per millisecond (used for gliding)
+  let dragging = false;
+  let rafId = null;
+  let drawQueued = false;
+
+  // 1. Load and fully decode every rotation picture right away, so dragging never has to wait.
+  function loadFrame(i) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = 'frames/frame_' + String(i).padStart(3, '0') + '.webp';
+    return img.decode()
+      .then(() => (window.createImageBitmap ? createImageBitmap(img) : img))
+      .then((bmp) => { frames[i] = bmp; })
+      .catch((err) => { console.error('Could not load picture', i, err); })
+      .finally(() => {
+        loaded++;
+        if (loaded === N) { ready = frames.every(Boolean); maybeEnable(); }
+      });
+  }
+  for (let i = 0; i < N; i++) loadFrame(i);
+
+  // Drawing is synced to the screen refresh, and never more than once per refresh.
+  function render() {
+    drawQueued = false;
+    const i = ((Math.round(position) % N) + N) % N;  // wrap around: -1 becomes 71, 72 becomes 0
+    const f = frames[i];
+    if (f) ctx.drawImage(f, 0, 0, viewer.width, viewer.height);
+  }
+  function requestDraw() {
+    if (!drawQueued) { drawQueued = true; requestAnimationFrame(render); }
+  }
+
+  // 2. Switch from the video to the draggable viewer, once BOTH the video has ended and the pictures are ready.
+  function maybeEnable() {
+    if (!introDone || !ready || interactive) return;
+    interactive = true;
+    position = 0;
+    render();
+    viewer.style.visibility = 'visible';
+    intro.style.visibility = 'hidden';
+    hint.classList.add('show');
+    replayBtn.classList.add('show');
+    setTimeout(() => hint.classList.remove('show'), 4000);
+  }
+
+  function playIntro() {
+    interactive = false;
+    introDone = false;
+    position = 0;
+    cancelGlide();
+    viewer.style.visibility = 'hidden';
+    intro.style.visibility = 'visible';
+    hint.classList.remove('show');
+    replayBtn.classList.remove('show');
+    intro.currentTime = 0;
+    const p = intro.play();
+    if (p) p.catch((e) => console.error('Video could not start', e));
+  }
+
+  intro.addEventListener('ended', () => { introDone = true; maybeEnable(); });
+  replayBtn.addEventListener('click', () => {
+    if (hasMusic) {
+      music.currentTime = 0;  // jump back to the start of the song
+      const p = music.play();
+      if (p) p.catch(() => {});
+    }
+    playIntro();
+  });  // the music restarts together with the video
+
+  // 3. The "Tap to begin" screen. A tap is required because browsers do not allow sound to start by itself.
+  startBtn.addEventListener('click', () => {
+    if (started) return;
+    started = true;
+    if (hasMusic) {
+      music.volume = MUSIC_VOLUME;
+      const p = music.play();
+      if (p) p.catch(() => {});
+      muteBtn.classList.add('show');
+    }
+    playIntro();
+    splash.classList.add('hide');
+    setTimeout(() => { splash.style.display = 'none'; }, 900);
+  });
+
+  // If music.mp3 is not there, quietly run without music.
+  music.addEventListener('error', () => { hasMusic = false; muteBtn.classList.remove('show'); });
+
+  muteBtn.addEventListener('click', () => {
+    musicMuted = !musicMuted;
+    music.muted = musicMuted;
+    muteBtn.textContent = musicMuted ? 'Sound off' : 'Sound on';
+  });
+
+  // Pause the music when the visitor switches to another tab or app, and resume when they come back.
+  document.addEventListener('visibilitychange', () => {
+    if (!started || !hasMusic) return;
+    if (document.hidden) music.pause();
+    else { const p = music.play(); if (p) p.catch(() => {}); }
+  });
+
+  // 4. Dragging (one code path for mouse, finger and stylus)
+  let startX = 0, startPos = 0, lastX = 0, lastT = 0;
+
+  viewer.addEventListener('pointerdown', (e) => {
+    if (!interactive) return;
+    dragging = true;
+    velocity = 0;
+    cancelGlide();
+    startX = lastX = e.clientX;
+    startPos = position;
+    lastT = performance.now();
+    viewer.setPointerCapture(e.pointerId);
+    viewer.classList.add('dragging');
+    hint.classList.remove('show');
+  });
+
+  viewer.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const width = viewer.getBoundingClientRect().width;
+    position = startPos + DRAG_DIRECTION * ((e.clientX - startX) / width) * TURN_PER_WIDTH;
+    const now = performance.now();
+    const dt = now - lastT;
+    if (dt > 0) velocity = DRAG_DIRECTION * ((e.clientX - lastX) / width) * TURN_PER_WIDTH / dt;
+    lastX = e.clientX;
+    lastT = now;
+    requestDraw();
+  });
+
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false;
+    viewer.classList.remove('dragging');
+    if (performance.now() - lastT > 80) velocity = 0;  // held still before letting go: no glide
+    glide();
+  }
+  viewer.addEventListener('pointerup', endDrag);
+  viewer.addEventListener('pointercancel', endDrag);
+  viewer.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // Keep turning for a moment after release, slowing down smoothly.
+  function glide() {
+    let prev = performance.now();
+    function step(now) {
+      const dt = now - prev;
+      prev = now;
+      position += velocity * dt;
+      velocity *= Math.pow(FRICTION, dt / 16);
+      render();
+      if (Math.abs(velocity) > 0.0005 && !dragging) rafId = requestAnimationFrame(step);
+      else rafId = null;
+    }
+    rafId = requestAnimationFrame(step);
+  }
+  function cancelGlide() { if (rafId) cancelAnimationFrame(rafId); rafId = null; }
+
+  // Laptop extra: left and right arrow keys also turn the bouquet.
+  window.addEventListener('keydown', (e) => {
+    if (!interactive) return;
+    if (e.key === 'ArrowLeft') { position -= 1; requestDraw(); }
+    if (e.key === 'ArrowRight') { position += 1; requestDraw(); }
+  });
+</script>
+</body>
+</html>
