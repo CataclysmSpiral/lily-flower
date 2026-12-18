@@ -106,9 +106,10 @@ The link works only while both commands are running, and anyone with the link ca
 - The rotation is a viewer of pre-drawn pictures, not real-time 3D, so it turns in 5-degree steps.
 - The renderer was designed for a front-facing camera. From behind the bouquet, some petals show bright patches where their inner surfaces appear.
 - Browsers block sound that starts by itself, which is why the "Tap to begin" screen exists.
+- No music is included, because the soundtrack I use is a commercial recording. Add your own MP3 as `web/music.mp3`, or the page runs silently.
 
 ## Acknowledgements
 
-This project is built on [neon-purple-lily-flower](https://github.com/aisha-errorythm/neon-purple-lily-flower) by **aisha-errorythm**. The 3D geometry, shading, rasterization and animation timeline in `errorythm_lily_neon_purple.py` are her work. I used and modified it with her permission. The original repository does not specify a license.
+The original idea come from [neon-purple-lily-flower](https://github.com/aisha-errorythm/neon-purple-lily-flower) by **aisha-errorythm**, whose 3D geometry, shading and animation timeline are the base of `errorythm_lily_neon_purple.py`. Thank you, Aisha, for letting me build on it and publish this version.
 
 My changes are the maroon recolor, the text-overlay switch, the camera-angle override in `render_frame()`, `export_turntable.py`, and the entire web page in `web/`.
