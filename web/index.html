@@ -73,28 +73,19 @@
     line-height: 1.5; letter-spacing: 0.04em;
   }
   #startBtn {
-    font-size: clamp(14px, 3.8vw, 18px);
-    letter-spacing: 0.18em; text-transform: uppercase;
-    padding: 0.8em 1.6em;
-    animation: pulse 2.4s ease-in-out infinite;
+    --grown: 0; display: flex; flex-direction: column; align-items: center; gap: 0.6em;
+    border: 0; border-radius: 4px; background: none; padding: 0.6em;
+    font: italic 26px Georgia, serif; color: #f6d5d9;
   }
-  @keyframes pulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(232, 160, 168, 0); }
-    50% { box-shadow: 0 0 24px 2px rgba(232, 160, 168, 0.35); }
-  }
-
-  /* Loading progress under the "Tap to begin" button */
-  #loader {
-    width: min(60%, 260px); text-align: center; color: var(--accent);
-    font-size: clamp(11px, 2.8vw, 13px); letter-spacing: 0.14em;
-    text-transform: uppercase; opacity: 0.85; transition: opacity 0.6s;
-  }
+  #startBtn:disabled { cursor: default; }
+  #startBtn svg { width: 144px; height: 144px; fill: none; stroke: var(--accent); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; transition: transform 1.2s ease; }
+  #startBtn .line { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--grown)); transition: stroke-dashoffset 0.4s; }
+  #startBtn .dot { fill: #f6d5d9; stroke: none; opacity: var(--grown); }
+  #startBtn span { opacity: 0; transition: opacity 0.8s; }
+  #startBtn:not(:disabled) span { opacity: 1; }
+  #startBtn:not(:disabled):hover svg, #startBtn:focus-visible svg { transform: rotate(60deg); }
+  #loader { font: italic 15px Georgia, serif; color: var(--accent); opacity: 0.7; transition: opacity 0.6s; }
   #loader.done { opacity: 0; }
-  #loader .track {
-    height: 2px; margin-top: 0.8em; border-radius: 2px; overflow: hidden;
-    background: rgba(232, 160, 168, 0.25);
-  }
-  #loader .fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s; }
 </style>
 </head>
 <body>
@@ -106,11 +97,25 @@
     <button id="replay">Replay intro</button>
     <div id="splash">
       <p id="note"></p>
-      <button id="startBtn">Tap to begin</button>
-      <div id="loader">
-        <span id="loaderText">Loading 0%</span>
-        <div class="track"><div class="fill" id="loaderFill"></div></div>
-      </div>
+      <button id="startBtn" disabled>
+        <svg viewBox="-50 -50 100 100" aria-hidden="true">
+          <path class="line" pathLength="1" transform="rotate(0)" d="M0-6C-13-16-13-33 0-47C13-33 13-16 0-6M0-10V-36"/>
+          <path class="line" pathLength="1" transform="rotate(60)" d="M0-6C-13-16-13-33 0-47C13-33 13-16 0-6M0-10V-36"/>
+          <path class="line" pathLength="1" transform="rotate(120)" d="M0-6C-13-16-13-33 0-47C13-33 13-16 0-6M0-10V-36"/>
+          <path class="line" pathLength="1" transform="rotate(180)" d="M0-6C-13-16-13-33 0-47C13-33 13-16 0-6M0-10V-36"/>
+          <path class="line" pathLength="1" transform="rotate(240)" d="M0-6C-13-16-13-33 0-47C13-33 13-16 0-6M0-10V-36"/>
+          <path class="line" pathLength="1" transform="rotate(300)" d="M0-6C-13-16-13-33 0-47C13-33 13-16 0-6M0-10V-36"/>
+          <g transform="rotate(30)"><path class="line" pathLength="1" d="M0 0V-17"/><circle class="dot" cy="-19" r="1.8"/></g>
+          <g transform="rotate(90)"><path class="line" pathLength="1" d="M0 0V-17"/><circle class="dot" cy="-19" r="1.8"/></g>
+          <g transform="rotate(150)"><path class="line" pathLength="1" d="M0 0V-17"/><circle class="dot" cy="-19" r="1.8"/></g>
+          <g transform="rotate(210)"><path class="line" pathLength="1" d="M0 0V-17"/><circle class="dot" cy="-19" r="1.8"/></g>
+          <g transform="rotate(270)"><path class="line" pathLength="1" d="M0 0V-17"/><circle class="dot" cy="-19" r="1.8"/></g>
+          <g transform="rotate(330)"><path class="line" pathLength="1" d="M0 0V-17"/><circle class="dot" cy="-19" r="1.8"/></g>
+        </svg>
+        <span>begin</span>
+      </button>
+      <div id="loader" role="status">0%</div>
+    </div>
     </div>
     <audio id="music" src="music.mp3" loop preload="auto"></audio>
   </div>
@@ -135,15 +140,13 @@
   const note = document.getElementById('note');
   const music = document.getElementById('music');
   const loader = document.getElementById('loader');
-  const loaderText = document.getElementById('loaderText');
-  const loaderFill = document.getElementById('loaderFill');
 
   // Shows how many of the 72 pictures have arrived.
   function updateLoading() {
     const pct = Math.round((loaded / N) * 100);
-    loaderText.textContent = 'Loading ' + pct + '%';
-    loaderFill.style.width = pct + '%';
-    if (loaded === N) loader.classList.add('done');
+    loader.textContent = pct + '%';
+    startBtn.style.setProperty('--grown', loaded / N);
+    if (loaded === N) { loader.classList.add('done'); startBtn.disabled = false; }
     // If the intro already ended and pictures are still arriving, show progress above the bouquet.
     if (introDone && !interactive && loaded < N) {
       hint.textContent = 'Loading 3D view ' + pct + '%';
