@@ -1,5 +1,7 @@
 # Lilium Orientalis: Interactive 3D Bouquet
 
+[![CI](https://github.com/CataclysmSpiral/lily-flower/actions/workflows/ci.yml/badge.svg)](https://github.com/CataclysmSpiral/lily-flower/actions/workflows/ci.yml)
+
 An interactive web experience built from a procedurally rendered 3D lily bouquet. A 13-second intro plays once, then the page switches to a drag-to-rotate viewer while music loops in the background. It runs on phones, tablets and laptops.
 
 <p align="center">
