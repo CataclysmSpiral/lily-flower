@@ -1,0 +1,17 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Python has no syntax errors
+        run: python3 -m py_compile *.py
+      - name: The web page has its files
+        run: |
+          test -f web/intro.mp4
+          test "$(ls web/frames/*.webp | wc -l)" -eq 72
+      - name: Page script has no syntax errors
+        run: |
+          python3 -c "import re;print(''.join(re.findall(r'<script>(.*?)</script>',open('web/index.html').read(),re.S)))" > /tmp/page.js
+          node --check /tmp/page.js
